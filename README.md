@@ -13,7 +13,9 @@ Ferramenta para colocar um ou mais textos em várias fotos.
 7. Para remover o último texto adicionado, use **Desfazer último texto** ou **Ctrl+Z**. Repita para remover os anteriores da foto atual.
 8. Use **Salvar e próxima** ou **Ctrl+Enter** para gravar a imagem na subpasta `editadas` e avançar.
 
-Os botões de salvar e desfazer ficam no rodapé e são habilitados quando há textos na foto. Digitar um texto sem pressionar Enter ainda não o adiciona à imagem; salvar considera apenas os textos já adicionados.
+Os botões de salvar, desfazer e refazer ficam no rodapé. Salvar e desfazer são habilitados quando há textos na foto; refazer é habilitado quando há textos desfeitos. Digitar um texto sem pressionar Enter ainda não o adiciona à imagem; salvar considera apenas os textos já adicionados.
+
+Use **Refazer texto** ou **Ctrl+Y** para recuperar os textos removidos pelo Ctrl+Z, com a mesma posição, cor e tamanho. É possível desfazer e refazer várias vezes. Adicionar um novo texto limpa a lista de textos que poderiam ser refeitos. O histórico é reiniciado ao trocar de foto.
 
 Se a gravação falhar, o editor permanece na mesma foto e mantém os textos para tentar novamente. Na última foto, salva e informa a conclusão.
 
@@ -39,6 +41,7 @@ Se a gravação falhar, o editor permanece na mesma foto e mantém os textos par
 | Ctrl+Enter, inclusive do teclado numérico | Salvar e próxima |
 | Ctrl+S | Salvar e próxima |
 | Ctrl+Z | Remover o último texto adicionado à foto atual |
+| Ctrl+Y | Restaurar o último texto desfeito na foto atual |
 | ← | Foto anterior |
 | → | Próxima foto sem salvar |
 

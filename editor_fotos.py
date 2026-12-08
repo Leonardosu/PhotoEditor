@@ -42,6 +42,7 @@ class PhotoTextEditor:
 
         # Posição em coordenadas da imagem original.
         self.texts: list[TextItem] = []
+        self.redo_texts: list[TextItem] = []
         self.selected_text = None
         self.text_color = "#FFFFFF"
         self.font_size = DEFAULT_FONT_SIZE
@@ -114,19 +115,29 @@ class PhotoTextEditor:
         bottom = tk.Frame(root)
         bottom.pack(side="bottom", fill="x", padx=10, pady=8)
 
-        tk.Button(bottom, text="← Anterior", command=self.previous).pack(side="left")
+        navigation = tk.Frame(bottom)
+        navigation.pack(fill="x")
+        history = tk.Frame(bottom)
+        history.pack(fill="x", pady=(5, 0))
+
+        tk.Button(navigation, text="← Anterior", command=self.previous).pack(side="left")
         self.save_button = tk.Button(
-            bottom, text="Salvar e próxima  [Ctrl+Enter]",
+            navigation, text="Salvar e próxima  [Ctrl+Enter]",
             command=self.save_and_next, state="disabled"
         )
         self.save_button.pack(side="left", padx=10)
         self.undo_button = tk.Button(
-            bottom, text="Desfazer último texto  [Ctrl+Z]",
+            history, text="Desfazer último texto  [Ctrl+Z]",
             command=self.undo_last_text, state="disabled"
         )
         self.undo_button.pack(side="left", padx=(0, 10))
-        tk.Button(bottom, text="Pular  [→]", command=self.next_photo).pack(side="left")
-        tk.Button(bottom, text="Sair", command=root.destroy).pack(side="right")
+        self.redo_button = tk.Button(
+            history, text="Refazer texto  [Ctrl+Y]",
+            command=self.redo_last_text, state="disabled"
+        )
+        self.redo_button.pack(side="left")
+        tk.Button(navigation, text="Pular  [→]", command=self.next_photo).pack(side="left")
+        tk.Button(navigation, text="Sair", command=root.destroy).pack(side="right")
 
         # Reserva o rodapé antes de dar o espaço restante à imagem.
         self.canvas.pack(fill="both", expand=True, padx=10, pady=8)
@@ -140,6 +151,9 @@ class PhotoTextEditor:
         for sequence in ("<Control-z>", "<Control-Z>"):
             root.bind(sequence, self.undo_last_text)
             self.text_entry.bind(sequence, self.undo_last_text)
+        for sequence in ("<Control-y>", "<Control-Y>"):
+            root.bind(sequence, self.redo_last_text)
+            self.text_entry.bind(sequence, self.redo_last_text)
 
     def select_folder(self):
         folder = filedialog.askdirectory(title="Selecione a pasta com as fotos")
@@ -175,6 +189,7 @@ class PhotoTextEditor:
         ).convert("RGB")
 
         self.texts: list[TextItem] = []
+        self.redo_texts.clear()
         self.selected_text = None
         self.dragging = False
         self.update_text_actions()
@@ -449,11 +464,22 @@ class PhotoTextEditor:
         state = "normal" if self.texts else "disabled"
         self.save_button.config(state=state)
         self.undo_button.config(state=state)
+        self.redo_button.config(state="normal" if self.redo_texts else "disabled")
 
     def undo_last_text(self, event=None):
         if self.texts:
-            self.texts.pop()
+            self.redo_texts.append(self.texts.pop())
             self.selected_text = len(self.texts) - 1 if self.texts else None
+            self.dragging = False
+            self.update_text_actions()
+            self.refresh()
+            self.text_entry.focus_set()
+        return "break"
+
+    def redo_last_text(self, event=None):
+        if self.redo_texts:
+            self.texts.append(self.redo_texts.pop())
+            self.selected_text = len(self.texts) - 1
             self.dragging = False
             self.update_text_actions()
             self.refresh()
@@ -480,6 +506,8 @@ class PhotoTextEditor:
         )
 
         self.texts.append(text_item)
+        # Uma nova inclusão inicia outro caminho de edição.
+        self.redo_texts.clear()
 
         self.selected_text = len(self.texts) - 1
         self.update_text_actions()

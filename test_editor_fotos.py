@@ -57,6 +57,54 @@ class EditorTests(unittest.TestCase):
         self.assertLess(Widget.packed.index(self.app.save_button), Widget.packed.index(self.app.canvas))
         self.assertEqual(self.app.save_button.options["state"], "disabled")
         self.assertEqual(self.app.undo_button.options["state"], "disabled")
+        self.assertEqual(self.app.redo_button.options["state"], "disabled")
+
+    def test_redo_restores_order_position_and_style(self):
+        self.app.image = Image.new("RGB", (100, 80))
+        self.add("2d")
+        self.add("5d")
+        self.app.texts[-1].set_position(27, 61)
+        self.app.texts[-1].font_size = 45
+        self.app.texts[-1].color = "#123456"
+        original = list(self.app.texts)
+        self.app.undo_last_text()
+        self.app.undo_last_text()
+        self.assertEqual(self.app.redo_button.options["state"], "normal")
+        self.app.text_entry.value = "draft"
+        self.assertEqual(self.app.text_entry.bindings["<Control-y>"](), "break")
+        self.assertEqual(self.app.texts, original[:1])
+        self.assertEqual(self.app.redo_last_text(), "break")
+        self.assertEqual(self.app.texts, original)
+        restored = self.app.texts[-1]
+        self.assertEqual((restored.x, restored.y, restored.font_size, restored.color), (27, 61, 45, "#123456"))
+        self.assertEqual(self.app.text_entry.value, "draft")
+        self.assertEqual(self.app.selected_text, 1)
+        self.assertEqual(self.app.redo_button.options["state"], "disabled")
+        self.assertEqual(self.app.redo_last_text(), "break")
+        self.assertEqual(self.app.texts, original)
+        self.assertEqual(self.root.bindings["<Control-y>"], self.app.redo_last_text)
+
+    def test_new_text_clears_redo_but_empty_input_does_not(self):
+        self.app.image = Image.new("RGB", (100, 80))
+        self.add("2d")
+        self.app.undo_last_text()
+        self.add("  ")
+        self.assertEqual(len(self.app.redo_texts), 1)
+        self.add("3d")
+        self.assertEqual(self.app.redo_texts, [])
+        self.app.redo_last_text()
+        self.assertEqual([t.text for t in self.app.texts], ["3打"])
+
+    def test_photo_change_clears_redo_history(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.setup_photos(folder)
+            self.add("2d")
+            self.app.undo_last_text()
+            self.app.next_photo()
+            self.assertEqual(self.app.redo_texts, [])
+            self.assertEqual(self.app.redo_button.options["state"], "disabled")
+            self.app.redo_last_text()
+            self.assertEqual(self.app.texts, [])
 
     def test_add_without_image_is_safe(self):
         self.assertEqual(self.add("1d"), "break")
