@@ -73,8 +73,9 @@ class PhotoTextEditor:
         self.text_entry.pack(side="left", padx=6)
         self.text_entry.bind(
             "<Return>",
-            lambda e: self.add_text()
+            self.add_text
         )
+        self.text_entry.bind("<KP_Enter>", self.add_text)
         self.text_entry.bind("<KeyRelease>", lambda e: self.refresh())
 
         tk.Button(
@@ -105,26 +106,40 @@ class PhotoTextEditor:
         self.position_label.pack(fill="x", padx=12)
 
         self.canvas = tk.Canvas(root, bg="#222", cursor="crosshair")
-        self.canvas.pack(fill="both", expand=True, padx=10, pady=8)
 
         self.canvas.bind("<Button-1>", self.set_position)
         self.canvas.bind("<B1-Motion>", self.drag_position)
         self.canvas.bind("<ButtonRelease-1>", self.stop_drag)
 
         bottom = tk.Frame(root)
-        bottom.pack(fill="x", padx=10, pady=8)
+        bottom.pack(side="bottom", fill="x", padx=10, pady=8)
 
         tk.Button(bottom, text="← Anterior", command=self.previous).pack(side="left")
-        tk.Button(
-            bottom, text="Salvar e próxima  [Enter]",
-            command=self.save_and_next
-        ).pack(side="left", padx=10)
+        self.save_button = tk.Button(
+            bottom, text="Salvar e próxima  [Ctrl+Enter]",
+            command=self.save_and_next, state="disabled"
+        )
+        self.save_button.pack(side="left", padx=10)
+        self.undo_button = tk.Button(
+            bottom, text="Desfazer último texto  [Ctrl+Z]",
+            command=self.undo_last_text, state="disabled"
+        )
+        self.undo_button.pack(side="left", padx=(0, 10))
         tk.Button(bottom, text="Pular  [→]", command=self.next_photo).pack(side="left")
         tk.Button(bottom, text="Sair", command=root.destroy).pack(side="right")
 
+        # Reserva o rodapé antes de dar o espaço restante à imagem.
+        self.canvas.pack(fill="both", expand=True, padx=10, pady=8)
+
         root.bind("<Right>", lambda e: self.next_photo())
         root.bind("<Left>", lambda e: self.previous())
-        root.bind("<Control-Enter>", lambda e: self.save_and_next())
+        for sequence in ("<Control-Return>", "<Control-KP_Enter>", "<Control-s>"):
+            root.bind(sequence, self.save_and_next)
+            # Impede que Ctrl+Enter também execute o Enter de adicionar texto.
+            self.text_entry.bind(sequence, self.save_and_next)
+        for sequence in ("<Control-z>", "<Control-Z>"):
+            root.bind(sequence, self.undo_last_text)
+            self.text_entry.bind(sequence, self.undo_last_text)
 
     def select_folder(self):
         folder = filedialog.askdirectory(title="Selecione a pasta com as fotos")
@@ -161,6 +176,8 @@ class PhotoTextEditor:
 
         self.texts: list[TextItem] = []
         self.selected_text = None
+        self.dragging = False
+        self.update_text_actions()
 
         self.text_entry.delete(0, "end")
 
@@ -428,13 +445,31 @@ class PhotoTextEditor:
             anchor="nw"
         )
 
-    def add_text(self):
+    def update_text_actions(self):
+        state = "normal" if self.texts else "disabled"
+        self.save_button.config(state=state)
+        self.undo_button.config(state=state)
+
+    def undo_last_text(self, event=None):
+        if self.texts:
+            self.texts.pop()
+            self.selected_text = len(self.texts) - 1 if self.texts else None
+            self.dragging = False
+            self.update_text_actions()
+            self.refresh()
+            self.text_entry.focus_set()
+        return "break"
+
+    def add_text(self, event=None):
+        if self.image is None:
+            return "break"
+
         text = self.convert_text(
             self.text_entry.get()
         )
 
         if not text:
-            return
+            return "break"
 
         text_item = TextItem(
             text=text,
@@ -447,15 +482,17 @@ class PhotoTextEditor:
         self.texts.append(text_item)
 
         self.selected_text = len(self.texts) - 1
+        self.update_text_actions()
 
         self.text_entry.delete(0, "end")
 
         self.refresh()
         self.text_entry.focus_set()
+        return "break"
 
-    def save_and_next(self):
+    def save_and_next(self, event=None):
         if not self.files:
-            return
+            return "break"
 
         if not self.texts:
             messagebox.showwarning(
@@ -463,7 +500,7 @@ class PhotoTextEditor:
                 "Adicione pelo menos um texto antes de salvar."
             )
             self.text_entry.focus_set()
-            return
+            return "break"
 
         img = self.image.copy()
         draw = ImageDraw.Draw(img)
@@ -508,10 +545,15 @@ class PhotoTextEditor:
 
         output = self.output_dir / self.files[self.index].name
 
-        img.save(
-            output,
-            quality=95
-        )
+        try:
+            img.save(output, quality=95)
+        except (OSError, ValueError) as error:
+            messagebox.showerror(
+                "Não foi possível salvar",
+                f"A foto não foi salva. Tente novamente.\n\n{error}"
+            )
+            self.text_entry.focus_set()
+            return "break"
 
         if self.index < len(self.files) - 1:
             self.index += 1
@@ -528,6 +570,7 @@ class PhotoTextEditor:
                 f"Todas as fotos foram processadas.\n\n"
                 f"Pasta:\n{self.output_dir}"
             )
+        return "break"
 
     def next_photo(self):
         if self.files and self.index < len(self.files) - 1:
