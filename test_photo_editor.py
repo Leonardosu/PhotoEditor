@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from PIL import Image, ImageFont
-import editor_fotos as editor
+import photo_editor as editor
 
 
 class Widget:
